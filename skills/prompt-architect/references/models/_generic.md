@@ -1,10 +1,10 @@
 ---
-last_verified: 2026-11-02
+last_verified: 2026-12-21
 ---
 
 # Generic profile (no provider tuning)
 
-Used when the host is unknown and no target was named, or when the target is neither a Claude nor an OpenAI model (Gemini, Llama, Mistral, a local model…). Say in the output that no provider-specific tuning was applied. Don't guess another vendor's quirks from Anthropic's or OpenAI's docs.
+Used when the host is unknown and no target was named, or when the target is not a Claude, OpenAI, Gemini or Grok model (Llama, Mistral, a local model…). Say in the output that no provider-specific tuning was applied. Don't guess another vendor's quirks from the docs of the vendors this skill covers.
 
 ## What to produce
 

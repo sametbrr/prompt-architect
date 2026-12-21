@@ -6,15 +6,15 @@ Every gate ends as **PASS**, **FAIL**, **WARN** (passed with a warning) or **N/A
 
 Gates 2 and 9–12 depend on the target profile. Read [`models/_matrix.md`](models/_matrix.md) first; each profile's *Gate implications* table says which apply. `scripts/validate_prompt.py --target-model <profile or model id>` applies the same logic mechanically.
 
-| Gate | Claude current (Opus/Sonnet/Haiku 5.5, Fable 5.1) | Claude legacy | OpenAI (Sol/Astra/Terra/Luna) | Generic |
-|---|---|---|---|---|
-| 1, 3, 4, 8 | Always | Always | Always (8: wrapper tag optional) | Always |
-| 2 XML isolation | Applies (markdown sections fail) | Applies | N/A | N/A |
-| 5, 6, 7 | Structured prompts only | same | same | same |
-| 9 No over-verification | Opus 5.5: **warn**; others N/A | Opus 5: **fail** | N/A | N/A |
-| 10 No reasoning echo | **Hard fail** | Fable 5 hard fail; others warn | Warn | Warn |
-| 11 Scope boundary | Opus 5.5, Sonnet 5.5, Fable 5.1: **required**; Haiku 5.5: N/A | Opus 5, Fable 5: required | **Required** | N/A |
-| 12 Completion criteria | N/A | N/A | **Required** | N/A |
+| Gate | Claude current (Opus/Sonnet/Haiku 5.5, Fable 5.1) | Claude legacy | OpenAI (Sol/Astra/Terra/Luna) | Gemini (Neon/Helium) | Grok | Generic |
+|---|---|---|---|---|---|---|
+| 1, 3, 4, 8 | Always | Always | Always (8: wrapper tag optional) | same as OpenAI | same as OpenAI | Always |
+| 2 XML isolation | Applies (markdown sections fail) | Applies | N/A | N/A | N/A | N/A |
+| 5, 6, 7 | Structured prompts only | same | same | same | same | same |
+| 9 No over-verification | Opus 5.5: **warn**; others N/A | Opus 5: **fail** | N/A | N/A | N/A | N/A |
+| 10 No reasoning echo | **Hard fail** | Fable 5 hard fail; others warn | Warn | Warn | Warn | Warn |
+| 11 Scope boundary | Opus 5.5, Sonnet 5.5, Fable 5.1: **required**; Haiku 5.5: N/A | Opus 5, Fable 5: required | **Required** | **Required** | **Required** | N/A |
+| 12 Completion criteria | N/A | N/A | **Required** | **Required** | N/A (recommended) | N/A |
 
 "Structured" means XML mode (3+ distinct tags) or markdown mode (3+ headings). Compact bullet prompts get N/A on gates 5–7, and on Gate 2.
 
@@ -42,7 +42,7 @@ Gates 2 and 9–12 depend on the target profile. Read [`models/_matrix.md`](mode
 **Failure example:** Prompt uses `**Rules:**` followed by bullet points.
 **Fix:** Wrap as `<rules>\n- ...\n</rules>`.
 
-**Target-dependent.** Applies to Claude targets, where markdown headings used as section delimiters fail. N/A on OpenAI and generic targets: Codex guidance accepts plain markdown sections, so use [`assets/templates/refined-prompt-markdown.tmpl`](../assets/templates/refined-prompt-markdown.tmpl) there.
+**Target-dependent.** Applies to Claude targets, where markdown headings used as section delimiters fail. N/A on OpenAI, Gemini, Grok and generic targets: Codex guidance accepts plain markdown sections, Gemini guidance accepts XML or markdown as long as one prompt uses one of them, and the xAI docs state no preference, so use [`assets/templates/refined-prompt-markdown.tmpl`](../assets/templates/refined-prompt-markdown.tmpl) there.
 
 ---
 
@@ -134,7 +134,7 @@ Gates 2 and 9–12 depend on the target profile. Read [`models/_matrix.md`](mode
 
 **Pass criteria:** The prompt does **not** instruct the model to write, transcribe, echo, or explain its internal reasoning as response text. No `<scratchpad>`, `<thinking>`, or "show your reasoning" directives.
 
-**Severity:** **hard fail on every current Claude profile** (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable/Mythos 5.1) and on legacy Fable 5; warning on legacy Opus 5 / Sonnet 5 / Opus 4.8, OpenAI and generic targets.
+**Severity:** **hard fail on every current Claude profile** (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable/Mythos 5.1) and on legacy Fable 5; warning on legacy Opus 5 / Sonnet 5 / Opus 4.8, OpenAI, Gemini, Grok and generic targets.
 
 **Why:** on current Claude models, asking for the chain of thought in visible text is deprecated and can stop the request with `stop_reason: "refusal"`, category `reasoning_extraction`. On OpenAI models reasoning stays internal, so the directive only adds length (whether it triggers refusals there is unverified).
 
@@ -147,7 +147,7 @@ Gates 2 and 9–12 depend on the target profile. Read [`models/_matrix.md`](mode
 
 **Pass criteria:** The prompt states what to deliver and what to stop short of: a `<scope_boundaries>` block in XML mode, a `Scope:` or `Boundaries:` line in compact mode, or a `## Constraints` / `## Scope` section in markdown mode.
 
-**Why:** Opus 5.5 starts acting quickly across connected apps. Sonnet 5.5 at `xhigh`/`max` launches unrequested reviewer subagents and cleanup refactors. Fable 5.1 can take unrequested actions and rewrite whole files. Codex models act by default, and the Codex docs name boundaries as one of the four parts of a good prompt.
+**Why:** Opus 5.5 starts acting quickly across connected apps. Sonnet 5.5 at `xhigh`/`max` launches unrequested reviewer subagents and cleanup refactors. Fable 5.1 can take unrequested actions and rewrite whole files. Codex models act by default, and the Codex docs name boundaries as one of the four parts of a good prompt. The Antigravity guide asks for constraints up front with explicit negatives, and the Grok Build guide asks for the goal plus constraints.
 
 **Failure example:** A prompt targeting Opus 5.5 or a Codex model with no scope statement anywhere.
 
@@ -156,11 +156,11 @@ Gates 2 and 9–12 depend on the target profile. Read [`models/_matrix.md`](mode
 
 ---
 
-## Gate 12 — Completion Criteria *(OpenAI / Codex targets)*
+## Gate 12 — Completion Criteria *(OpenAI and Gemini targets)*
 
 **Pass criteria:** The prompt says what finished looks like: a `## Done when` section, or an equivalent "success criteria" / "acceptance criteria" / "done when" line. When code changes, it should also name the check command (`pytest -q`, `npm test --silent`); the validator prints a tip if none is found.
 
-**Why:** the Codex docs recommend stating "done looks like" so the agent finishes without wandering out of scope, and asking it to verify with a real command. Codex models default to acting and persisting, so an explicit finish line matters more than on Claude.
+**Why:** the Codex docs recommend stating "done looks like" so the agent finishes without wandering out of scope, and asking it to verify with a real command. Codex models default to acting and persisting, so an explicit finish line matters more than on Claude. The Antigravity guide asks for a definition of done up front and a runnable check as the last line of the prompt. The xAI docs don't cover completion criteria, so the gate is N/A on Grok; a done-when line is still worth adding there.
 
 **Failure example:** "Add rate limiting to /search." with no completion condition.
 **Fix:** Add `## Done when` with an observable criterion and `Run \`<check>\` and report the result.` On gpt-6-luna, ask for tests explicitly; its harness skips them otherwise.

@@ -32,7 +32,15 @@ Detection order (compat contract section 7)
    effort is ``CLAUDE_EFFORT`` (transcript ``effort`` as fallback).
    When both hosts' variables are present (one launched from inside the other),
    the host whose session file was modified most recently wins.
-4. Anything else: unknown host, generic profile.
+4. Grok Build, when ``GROK_SESSION_ID`` is set (hook processes only). The model
+   is ``current_model_id`` in
+   ``$GROK_HOME/sessions/<encoded-cwd>/<session-id>/summary.json``.
+5. Anything else: unknown host, generic profile.
+
+``PROMPT_ARCHITECT_HOST`` (claude-code, codex, antigravity, grok) forces the host.
+Antigravity gives the session model only to status line scripts and hooks, so it
+is never detected: set the host variable or name the target. An effort suffix in
+a Gemini model id (``gemini-helium-high``) is returned as the effort.
 
 Session files are read from the end, in growing chunks, and malformed or
 partial lines are skipped. Local reads only: no network, no cache, no writes.
@@ -52,10 +60,14 @@ MODELS_DIR = "references/models"
 MATRIX = f"{MODELS_DIR}/_matrix.md"
 CLAUDE_CANON = f"{MODELS_DIR}/_shared-canon.md"
 OPENAI_CANON = f"{MODELS_DIR}/openai/_openai-canon.md"
+GOOGLE_CANON = f"{MODELS_DIR}/google/_google-canon.md"
+XAI_CANON = f"{MODELS_DIR}/xai/_xai-canon.md"
 GENERIC = f"{MODELS_DIR}/_generic.md"
 
 CLAUDE_DEFAULT = "opus-5-5"
 OPENAI_DEFAULT = "gpt-sol"
+GOOGLE_DEFAULT = "gemini-neon"
+XAI_DEFAULT = "grok"
 GENERIC_PROFILE = "generic"
 CLAUDE_CANON_ONLY = "claude-canon"
 
@@ -77,7 +89,10 @@ CLAUDE_MAP = {
     "claude-mythos-preview": "fable-5",
 }
 OPENAI_MAP = {
+    "gpt-6-3-astra": "gpt-astra",
+    "gpt-6-2-astra": "gpt-astra",
     "gpt-6-astra": "gpt-astra",
+    "gpt-6-2-sol": "gpt-sol",
     "gpt-6-1-sol": "gpt-sol",
     "gpt-6-sol": "gpt-sol",
     "gpt-5-6-sol": "gpt-sol",
@@ -86,7 +101,21 @@ OPENAI_MAP = {
     "gpt-5-6-terra": "gpt-terra",
     "gpt-6-luna": "gpt-luna",
     "gpt-5-6-luna": "gpt-luna",
-    "gpt-reserve": "gpt-luna",  # hidden catalog entry: "fast and affordable"; unverified
+    "gpt-reserve": "gpt-luna",  # hidden catalog entry; same base instructions as gpt-5.6-luna
+}
+# Gemini models offered in Antigravity. `agy models` prints gemini-4-hydrogen-* and
+# gemini-helium-*; the other ids follow the same two spellings and are unverified.
+GOOGLE_MAP = {
+    "gemini-4-neon": "gemini-neon", "gemini-neon": "gemini-neon",
+    "gemini-4-carbon": "gemini-neon", "gemini-carbon": "gemini-neon",
+    "gemini-4-orchestrator": "gemini-neon", "gemini-orchestrator": "gemini-neon",
+    "gemini-4-helium": "gemini-helium", "gemini-helium": "gemini-helium",
+    "gemini-4-hydrogen": "gemini-helium", "gemini-hydrogen": "gemini-helium",
+}
+# Grok models that accept reasoning effort (xAI reasoning guide) and the Grok Build default id.
+XAI_MAP = {
+    "grok-4-7": "grok", "grok-4-6": "grok", "grok-4-5": "grok", "grok-4-3": "grok",
+    "grok-build": "grok",
 }
 # Bare family or host names ("Codex", "Claude", "Sonnet", "Astra") -> that family's
 # current profile. Compared against canonical() output, so "Sonnet" is "claude-sonnet".
@@ -97,14 +126,25 @@ FAMILY_ALIASES = {
     "codex": "gpt-sol", "codex-cli": "gpt-sol", "openai": "gpt-sol", "chatgpt": "gpt-sol",
     "gpt": "gpt-sol", "sol": "gpt-sol", "astra": "gpt-astra", "terra": "gpt-terra",
     "luna": "gpt-luna",
+    "gemini": "gemini-neon", "google": "gemini-neon", "antigravity": "gemini-neon",
+    "agy": "gemini-neon", "neon": "gemini-neon", "carbon": "gemini-neon",
+    "helium": "gemini-helium", "hydrogen": "gemini-helium",
+    "xai": "grok",
 }
 LEGACY = {"opus-5", "sonnet-5", "opus-4-8", "fable-5"}
 CLAUDE_PROFILES = ("opus-5-5", "sonnet-5-5", "haiku-5-5", "fable-5-1",
                    "opus-5", "sonnet-5", "opus-4-8", "fable-5", CLAUDE_CANON_ONLY)
 OPENAI_PROFILES = ("gpt-sol", "gpt-astra", "gpt-terra", "gpt-luna")
-ALL_PROFILES = CLAUDE_PROFILES + OPENAI_PROFILES + (GENERIC_PROFILE,)
+GOOGLE_PROFILES = ("gemini-neon", "gemini-helium")
+XAI_PROFILES = ("grok",)
+ALL_PROFILES = CLAUDE_PROFILES + OPENAI_PROFILES + GOOGLE_PROFILES + XAI_PROFILES + (GENERIC_PROFILE,)
+HOSTS = ("claude-code", "codex", "antigravity", "grok")
+HOST_DEFAULTS = {"claude-code": ("claude", CLAUDE_DEFAULT, "Claude"), "codex": ("openai", OPENAI_DEFAULT, "OpenAI"),
+                 "antigravity": ("google", GOOGLE_DEFAULT, "Gemini"), "grok": ("xai", XAI_DEFAULT, "Grok")}
 
-_BOUNDARY = re.compile(r"$|\[|@|-\d{8}\b|-latest\b|-preview\b|-codex\b|-mini\b")
+_EFFORT_SUFFIX = re.compile(r"-(none|low|medium|high|xhigh|max)$")
+_BOUNDARY = re.compile(r"$|\[|@|-\d{8}\b|-latest\b|-preview\b|-codex\b|-mini\b|-fast\b|-thinking\b"
+                       r"|-(?:none|low|medium|high|xhigh|max)$")
 _CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable", "mythos")
 
 
@@ -118,9 +158,9 @@ def canonical(model_id: str) -> str:
     provider/ prefixes; spaces/underscores/dots -> dashes; add claude- to bare
     family names.
     """
-    s = model_id.strip().lower()
+    s = re.sub(r"[()]", " ", model_id).strip().lower()
     s = s.split("[")[0] if not s.startswith("[") else s  # strip [1m] variant tag
-    s = re.sub(r"^(anthropic|openai)/", "", s)
+    s = re.sub(r"^(anthropic|openai|google|xai)/", "", s)
     s = re.sub(r"^([a-z]{2,6}\.)?anthropic\.", "", s)  # us.anthropic.claude-..., anthropic.claude-...
     s = s.split("@")[0]                                  # vertex: claude-...@20261001
     s = re.sub(r"-v\d+(:\d+)?$", "", s)                  # bedrock: ...-v1:0
@@ -149,30 +189,43 @@ def _claude_version(s: str) -> tuple[int, int] | None:
     return major, minor
 
 
+def family_of(profile: str) -> str:
+    if profile in CLAUDE_PROFILES:
+        return "claude"
+    if profile in OPENAI_PROFILES:
+        return "openai"
+    if profile in GOOGLE_PROFILES:
+        return "google"
+    if profile in XAI_PROFILES:
+        return "xai"
+    return "generic"
+
+
+def effort_from_id(model_id: str | None) -> str | None:
+    """Antigravity writes the effort into the model id: gemini-helium-high."""
+    m = _EFFORT_SUFFIX.search(canonical(model_id)) if model_id else None
+    return m.group(1) if m else None
+
+
 def resolve(model_id: str | None, host: str = "unknown") -> dict:
     """Map a model id (or alias) to family, profile, files and a note."""
     note = None
     if model_id and canonical(model_id) in ALL_PROFILES:  # a profile stem given directly
         profile = canonical(model_id)
-        family = ("claude" if profile in CLAUDE_PROFILES
-                  else "openai" if profile in OPENAI_PROFILES else "generic")
-        return _pack(family, profile, None)
+        return _pack(family_of(profile), profile, None)
 
     if not model_id:
-        if host == "claude-code":
-            return _pack("claude", CLAUDE_DEFAULT,
-                         "model not readable from the session; Claude default profile used")
-        if host == "codex":
-            return _pack("openai", OPENAI_DEFAULT,
-                         "model not readable from the session; OpenAI default profile used")
+        if host in HOST_DEFAULTS:
+            family, profile, label = HOST_DEFAULTS[host]
+            return _pack(family, profile,
+                         f"model not readable from the session; {label} default profile used")
         return _pack("generic", GENERIC_PROFILE,
                      "unknown host and no explicit target; generic profile used")
 
     s = canonical(model_id)
     if s in FAMILY_ALIASES:
         profile = FAMILY_ALIASES[s]
-        family = "openai" if profile in OPENAI_PROFILES else "claude"
-        return _pack(family, profile, f"'{model_id}' names a family, not a model; its current profile was used")
+        return _pack(family_of(profile), profile, f"'{model_id}' names a family, not a model; its current profile was used")
     profile = _longest_prefix(s, CLAUDE_MAP)
     if profile:
         if profile in LEGACY:
@@ -181,8 +234,14 @@ def resolve(model_id: str | None, host: str = "unknown") -> dict:
     profile = _longest_prefix(s, OPENAI_MAP)
     if profile:
         if s.startswith("gpt-reserve"):
-            note = "gpt-reserve mapped to the Luna tier from its catalog description; unverified"
+            note = "gpt-reserve mapped to the Luna tier: its base instructions match gpt-5.6-luna"
         return _pack("openai", profile, note)
+    profile = _longest_prefix(s, GOOGLE_MAP)
+    if profile:
+        return _pack("google", profile, None)
+    profile = _longest_prefix(s, XAI_MAP)
+    if profile:
+        return _pack("xai", profile, None)
 
     if s.startswith("claude-"):
         ver = _claude_version(s)
@@ -194,13 +253,23 @@ def resolve(model_id: str | None, host: str = "unknown") -> dict:
     if re.match(r"(gpt-|o\d|codex-|chatgpt-)", s):
         return _pack("openai", OPENAI_DEFAULT,
                      f"no profile for {model_id}; using the OpenAI workhorse profile")
+    if s.startswith("gemini"):
+        return _pack("google", GOOGLE_DEFAULT,
+                     f"no profile for {model_id}; using the Gemini default profile")
+    if s.startswith("grok"):
+        return _pack("xai", XAI_DEFAULT,
+                     f"no profile for {model_id}; using the Grok profile")
     return _pack("generic", GENERIC_PROFILE,
-                 f"{model_id} is not a Claude or OpenAI model; generic profile used")
+                 f"{model_id} is not a Claude, OpenAI, Gemini or Grok model; generic profile used")
 
 
 def profile_files(profile: str) -> list[str]:
     if profile in OPENAI_PROFILES:
         return [MATRIX, OPENAI_CANON, f"{MODELS_DIR}/openai/{profile}.md"]
+    if profile in GOOGLE_PROFILES:
+        return [MATRIX, GOOGLE_CANON, f"{MODELS_DIR}/google/{profile}.md"]
+    if profile in XAI_PROFILES:
+        return [MATRIX, XAI_CANON, f"{MODELS_DIR}/xai/{profile}.md"]
     if profile == GENERIC_PROFILE:
         return [MATRIX, GENERIC]
     if profile == CLAUDE_CANON_ONLY:
@@ -299,7 +368,27 @@ def codex_config_model(config_path: str) -> tuple[str | None, str | None]:
             effort if isinstance(effort, str) else None)
 
 
+def grok_summary_model(path: str) -> str | None:
+    try:
+        with open(path, "rb") as fh:
+            data = json.loads(fh.read().decode("utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+    model = data.get("current_model_id") if isinstance(data, dict) else None
+    return model if isinstance(model, str) and model else None
+
+
 # ---------------------------------------------------------------- detection
+
+def find_grok_summary(env: dict, home: str) -> str | None:
+    """Grok Build keeps <GROK_HOME>/sessions/<encoded-cwd>/<session-id>/summary.json."""
+    sid = env.get("GROK_SESSION_ID")
+    if not sid:
+        return None
+    root = env.get("GROK_HOME") or os.path.join(home, ".grok")
+    hits = glob.glob(os.path.join(glob.escape(root), "sessions", "*", glob.escape(sid), "summary.json"))
+    return max(hits, key=os.path.getmtime) if hits else None
+
 
 def claude_projects_roots(env: dict, home: str) -> list[str]:
     roots = []
@@ -352,6 +441,8 @@ def pick_host(env: dict, codex_file: str | None, claude_file: str | None) -> str
         return "codex"
     if is_claude:
         return "claude-code"
+    if env.get("GROK_SESSION_ID"):
+        return "grok"
     return "unknown"
 
 
@@ -364,6 +455,9 @@ def detect(env: dict | None = None, home: str | None = None) -> dict:
     codex_file = find_codex_rollout(env, home)
     claude_file = find_claude_transcript(env, home)
     host = pick_host(env, codex_file, claude_file)
+    forced = (env.get("PROMPT_ARCHITECT_HOST") or "").strip().lower()
+    if forced in HOSTS:
+        host = forced
 
     if host == "codex":
         session_file = codex_file
@@ -388,12 +482,20 @@ def detect(env: dict | None = None, home: str | None = None) -> dict:
                 model, t_effort = None, None
         effort = env.get("CLAUDE_EFFORT") or t_effort
         source = "session" if model else "default"
+    elif host == "grok":
+        session_file = find_grok_summary(env, home)
+        if session_file:
+            model = grok_summary_model(session_file)
+        source = "session" if model else "default"
+    elif host == "antigravity":
+        source = "default"  # the session model is not exposed to scripts
 
     if env.get("PROMPT_ARCHITECT_MODEL"):
         model, source = env["PROMPT_ARCHITECT_MODEL"], "override"
     if env.get("PROMPT_ARCHITECT_EFFORT"):
         effort = env["PROMPT_ARCHITECT_EFFORT"]
 
+    effort = effort or effort_from_id(model)
     out = {"host": host, "model": model, "effort": effort, "source": source}
     out.update(resolve(model, host))
     out["session_file"] = session_file
@@ -425,8 +527,17 @@ def self_test() -> int:
         ("gpt-6-astra", "gpt-astra"), ("GPT-6 Astra", "gpt-astra"),
         ("gpt-6.1-terra", "gpt-terra"), ("gpt-5.6-terra", "gpt-terra"),
         ("gpt-6-luna", "gpt-luna"), ("gpt-5.6-luna", "gpt-luna"),
-        ("gpt-7-nova", OPENAI_DEFAULT), ("gemini-3-pro", GENERIC_PROFILE),
+        ("gpt-6.3-astra", "gpt-astra"), ("gpt-6.2-astra", "gpt-astra"), ("gpt-6.2-sol", "gpt-sol"),
+        ("GPT-6.3 Astra", "gpt-astra"),
+        ("gpt-7-nova", OPENAI_DEFAULT), ("mistral-large", GENERIC_PROFILE),
         ("llama-5", GENERIC_PROFILE), ("opus-5-5", "opus-5-5"), ("gpt-luna", "gpt-luna"),
+        # Gemini (Antigravity) and Grok
+        ("gemini-4-hydrogen-high", "gemini-helium"), ("gemini-helium-xhigh", "gemini-helium"),
+        ("Gemini Helium (High)", "gemini-helium"), ("Gemini Neon", "gemini-neon"),
+        ("gemini-4-carbon", "gemini-neon"), ("gemini-3.8-flash", GOOGLE_DEFAULT),
+        ("Antigravity", "gemini-neon"), ("Gemini", "gemini-neon"), ("Hydrogen", "gemini-helium"),
+        ("grok-4.7", "grok"), ("grok-4.7-fast", "grok"), ("grok-4.5", "grok"), ("Grok", "grok"),
+        ("grok-4.20-0309-reasoning", XAI_DEFAULT), ("xAI", "grok"), ("grok-build", "grok"),
         # bare family / host names
         ("Codex", "gpt-sol"), ("Claude", "opus-5-5"), ("Astra", "gpt-astra"), ("Sol", "gpt-sol"),
         ("Terra", "gpt-terra"), ("Luna", "gpt-luna"), ("Sonnet", "sonnet-5-5"),
@@ -443,6 +554,11 @@ def self_test() -> int:
     check("no model + unknown host", resolve(None)["profile"] == GENERIC_PROFILE)
     check("no model + claude-code", resolve(None, "claude-code")["profile"] == CLAUDE_DEFAULT)
     check("no model + codex", resolve(None, "codex")["profile"] == OPENAI_DEFAULT)
+    check("no model + antigravity", resolve(None, "antigravity")["profile"] == GOOGLE_DEFAULT)
+    check("no model + grok", resolve(None, "grok")["profile"] == XAI_DEFAULT)
+    check("effort read from a Gemini id", effort_from_id("gemini-helium-xhigh") == "xhigh")
+    check("no effort in a plain id", effort_from_id("claude-opus-5-5") is None)
+    check("claude target keeps claude family", resolve("claude-opus-5-5", "antigravity")["family"] == "claude")
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     missing = [f for p in ALL_PROFILES for f in profile_files(p)
                if not os.path.isfile(os.path.join(here, f))]
@@ -532,6 +648,29 @@ def self_test() -> int:
         r = detect({**both, "PROMPT_ARCHITECT_MODEL": "gpt-6-astra"}, tmp)
         check("override still wins with both hosts", (r["source"], r["profile"]) == ("override", "gpt-astra"))
 
+        # Grok Build: session summary found through GROK_SESSION_ID
+        gsid = "grok-session-1"
+        gdir = os.path.join(tmp, ".grok", "sessions", "-tmp-proj", gsid)
+        os.makedirs(gdir)
+        with open(os.path.join(gdir, "summary.json"), "w") as fh:
+            json.dump({"info": {"id": gsid}, "current_model_id": "grok-4.7"}, fh)
+        r = detect({"GROK_SESSION_ID": gsid}, tmp)
+        check("grok host + model from summary.json",
+              (r["host"], r["model"], r["profile"], r["source"]) == ("grok", "grok-4.7", "grok", "session"), r["host"])
+        r = detect({"GROK_SESSION_ID": "missing"}, tmp)
+        check("grok host, no summary -> default", (r["source"], r["profile"]) == ("default", XAI_DEFAULT))
+
+        # host override: Antigravity exposes nothing to scripts
+        r = detect({"PROMPT_ARCHITECT_HOST": "antigravity"}, tmp)
+        check("PROMPT_ARCHITECT_HOST=antigravity -> gemini default",
+              (r["host"], r["profile"], r["source"]) == ("antigravity", GOOGLE_DEFAULT, "default"), r["host"])
+        r = detect({"PROMPT_ARCHITECT_HOST": "antigravity",
+                    "PROMPT_ARCHITECT_MODEL": "gemini-4-hydrogen-high"}, tmp)
+        check("antigravity + model override carries the effort suffix",
+              (r["profile"], r["effort"]) == ("gemini-helium", "high"), str(r["effort"]))
+        r = detect({"PROMPT_ARCHITECT_HOST": "nonsense"}, tmp)
+        check("unknown host override is ignored", r["host"] == "unknown", r["host"])
+
         # CLAUDE_CONFIG_DIR
         cfg = os.path.join(tmp, "alt-claude-config")
         os.makedirs(os.path.join(cfg, "projects", "-x"))
@@ -556,7 +695,8 @@ def main() -> int:
         return self_test()
     if args.model:
         live = detect()
-        out = {"host": live["host"], "model": args.model, "effort": live["effort"],
+        out = {"host": live["host"], "model": args.model,
+               "effort": effort_from_id(args.model) or live["effort"],
                "source": "explicit"}
         out.update(resolve(args.model, live["host"]))
         out["session_model"] = live["model"]

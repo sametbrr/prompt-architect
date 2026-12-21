@@ -29,7 +29,7 @@ import sys
 from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from detect_model import ALL_PROFILES, OPENAI_PROFILES, resolve  # noqa: E402
+from detect_model import ALL_PROFILES, GOOGLE_PROFILES, OPENAI_PROFILES, XAI_PROFILES, resolve  # noqa: E402
 
 DEFAULT_TARGET = "opus-5-5"
 HARD, WARN = "hard", "warn"
@@ -38,6 +38,7 @@ HARD, WARN = "hard", "warn"
 #   9  no over-verification   10 no reasoning echo
 #   11 scope boundary         12 completion criteria
 #   xml: Gate 2 applies (Claude targets expect XML sections)
+#   md: markdown-sectioned target (OpenAI, Gemini, Grok); no wrapper tag needed
 _CLAUDE_CURRENT = {"xml": True, 10: HARD}
 GATE_RULES: dict[str, dict] = {
     "opus-5-5": {**_CLAUDE_CURRENT, 9: WARN, 11: HARD},
@@ -50,7 +51,8 @@ GATE_RULES: dict[str, dict] = {
     "fable-5": {"xml": True, 10: HARD, 11: HARD},
     "claude-canon": {"xml": True, 10: WARN},
     "generic": {10: WARN},
-    **{p: {10: WARN, 11: HARD, 12: HARD, "openai": True} for p in OPENAI_PROFILES},
+    **{p: {10: WARN, 11: HARD, 12: HARD, "md": True} for p in OPENAI_PROFILES + GOOGLE_PROFILES},
+    **{p: {10: WARN, 11: HARD, "md": True} for p in XAI_PROFILES},
 }
 assert set(GATE_RULES) == set(ALL_PROFILES), "GATE_RULES out of sync with detect_model"
 
@@ -235,7 +237,7 @@ def gate_8(prompt: str, rules: dict) -> GateResult:
     missing = []
     if not has_format:
         missing.append("output format spec")
-    if not has_wrapper and not rules.get("openai"):
+    if not has_wrapper and not rules.get("md"):
         missing.append("wrapper tag")
     if not GUARD_RE.search(prompt):
         missing.append("uncertainty guard ('only answer if confident; otherwise state your uncertainty')")
@@ -277,10 +279,10 @@ def gate_11(prompt: str, rules: dict) -> GateResult:
 def gate_12(prompt: str, rules: dict) -> GateResult:
     name = "Completion Criteria"
     if not rules.get(12):
-        return _na(12, name, "applies to OpenAI/Codex targets")
+        return _na(12, name, "applies to OpenAI/Codex and Gemini/Antigravity targets")
     done = bool(DONE_RE.search(prompt))
     if not done:
-        return _r(12, name, False, "no 'Done when' / success criteria; Codex prompts should say what finished looks like")
+        return _r(12, name, False, "no 'Done when' / success criteria; agent prompts should say what finished looks like")
     note = "" if CHECK_CMD_RE.search(prompt) else "tip: name the check command (tests/build) if code changes"
     return _r(12, name, True, note)
 
@@ -464,6 +466,15 @@ def self_test() -> int:
         r = validate(LEGACY_PROMPT, target)
         checks.append((f"{target}: Gate 10 hard-fails", get(r, 10).failed))
         checks.append((f"{target}: Gate 9 is N/A", get(r, 9).status == "N/A"))
+    r = validate(GOOD_MD, "gemini-4-hydrogen-high")
+    checks += [("GOOD markdown passes on a Gemini target", not any(x.failed for x in r)),
+               ("Gate 12 applies on a Gemini target", get(r, 12).status == "PASS")]
+    r = validate(GOOD_XML, "gemini-neon")
+    checks.append(("XML prompt without done criteria fails Gate 12 on gemini-neon", get(r, 12).failed))
+    r = validate(GOOD_MD, "grok-4.7")
+    checks += [("GOOD markdown passes on a Grok target", not any(x.failed for x in r)),
+               ("Gate 12 is N/A on a Grok target", get(r, 12).status == "N/A"),
+               ("Gate 11 applies on a Grok target", get(r, 11).status == "PASS")]
     r = validate(LEGACY_PROMPT, "gpt-6-astra")
     checks.append(("gpt-6-astra: Gate 10 only warns", get(r, 10).status == "WARN"))
 

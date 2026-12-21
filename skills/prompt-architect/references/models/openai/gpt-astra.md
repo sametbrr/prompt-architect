@@ -1,19 +1,21 @@
 ---
-model: GPT-6 Astra (frontier)
-model_ids: [gpt-6-astra]
-last_verified: 2026-11-02
-source: codex debug models catalog (codex-cli 0.166.0); ChatGPT Learn notebooks
+model: GPT Astra tier (frontier)
+model_ids: [gpt-6.3-astra, gpt-6.2-astra, gpt-6-astra]
+last_verified: 2026-12-21
+source: codex debug models catalog (codex-cli 0.179.0); OpenAI docs at learn.chatgpt.com (models, long-running work, what's new: GPT-6.3 Astra) and the latest-model guide
 ---
 
-# Profile: GPT-6 Astra (frontier)
+# Profile: GPT Astra (frontier)
 
-*Catalog:* "Frontier intelligence for the most demanding work." The Codex docs call Astra the most capable model for advanced reasoning, computer use and high-judgment work across code, apps and research, and recommend it for the most complex, ambiguous and ambitious projects. Fast mode is available at higher credit cost.
+The docs say to choose GPT-6.3 Astra for demanding work across code, apps or research when it appears in the model picker. It can work on a single request for hours, checking its own progress, follows project conventions and tests the changes it makes.
 
-| Model | Default effort | Levels | Context |
-|---|---|---|---|
-| `gpt-6-astra` | `low` | low…max, **ultra** | 272k (max 872k) |
+| Model | Catalog description | Default effort | Levels | Context |
+|---|---|---|---|---|
+| `gpt-6.3-astra` ★ | Our most capable and intuitive model | `low` | low…max, **ultra**, **persistent** | 272k (max 872k) |
+| `gpt-6.2-astra` | Previous generation model for complex coding and professional work | `low` | low…max, **ultra** | 272k (max 872k) |
+| `gpt-6-astra` | Previous generation model for complex coding and professional work | `low` | low…max, **ultra** | 272k (max 872k) |
 
-Its base instructions are the same as gpt-6.1-terra's and almost the same as gpt-6.1-sol's *(catalog)*. The prompting difference is about the kind of task, not syntax.
+gpt-6.2-astra shares its base instructions with gpt-6.2-sol, and gpt-6-astra with gpt-6.1-terra *(catalog)*. gpt-6.3-astra has its own. The prompting difference between the tiers is about the kind of task, not syntax.
 
 ---
 
@@ -25,14 +27,18 @@ Its base instructions are the same as gpt-6.1-terra's and almost the same as gpt
 | Context | Point to sources and constraints; let it plan |
 | Constraints | **Required**: what stays untouched, what needs approval |
 | Done when | **Required** (both modes) |
-| Verification | **Required** when code or data changes |
-| Step list | Keep it short or leave it out; over-specifying steps for a frontier model is wasted prompt (**unverified** for Astra specifically, carried from general Codex guidance to name destinations rather than script searches) |
+| Verification | **Required** when code or data changes. For unattended runs, define how the result is verified |
+| Step list | Keep it short or leave it out. The docs say to start with the result and describe a process only when the process itself matters |
+| Plan-only line | **Required** for a plan or review. gpt-6.3-astra and gpt-6.2-astra are told to carry out a plan instead of ending the turn with one *(catalog)* |
+| Style instructions | Leave out broad formatting, coding-style and frontend rules on gpt-6.3-astra. Keep only the conventions and output formats the work depends on |
 
 ## Guidance
 
-- **Effort.** Defaults to `low` *(catalog)*. For the hard, open-ended work Astra is chosen for, recommend `high` or above, and `ultra` when the task splits into parallel parts. Say how the parts divide.
+- **Effort.** Defaults to `low` *(catalog)*; the docs suggest it for a quick first pass on gpt-6.3-astra. For the hard, open-ended work Astra is chosen for, recommend `high` or above, and `ultra` when the task splits into parallel parts. Say how the parts divide.
+- **Persistent mode.** Only gpt-6.3-astra lists it. For work meant to run for hours, write the goal so the agent can verify its own progress: outcome, constraints, definition of done, check. Note in Assumptions that it can use far more tokens.
+- **Boilerplate.** Don't ask for a fixed "summary and next steps" ending on gpt-6.3-astra; the latest-model guide says to remove it.
+- **Substitutions.** If the exact result may not be achievable, ask it to check with the user before delivering a different one.
 - **When not to use it.** Routine edits and scans cost less on Sol or Terra. If the user's task is narrow, say in Assumptions that a cheaper tier would do.
-- **Ambiguity.** Let it ask clarifying questions early while it keeps working on what doesn't depend on the answer; the harness already supports this.
 
 ## Gate implications
 

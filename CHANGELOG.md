@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - 2026-12-21
+
+Adds Gemini (Antigravity) and Grok (Grok Build) targets and brings the OpenAI profiles up to the current Codex catalog.
+
+### Added
+- **Gemini profiles** in `references/models/google/`: a shared canon (Antigravity rule files and their size limits, skill folders, effort levels, prompt shape) and profiles `gemini-neon` (Gemini default; also Carbon and Orchestrator) and `gemini-helium` (also Hydrogen).
+- **Grok profile** in `references/models/xai/`: a canon (instruction files Grok Build reads, modes, `reasoning_effort` per model) and the `grok` profile for Grok 4.7, 4.6, 4.5 and 4.3.
+- `detect_model.py`: `GOOGLE_MAP` and `XAI_MAP`; aliases such as "Antigravity", "Gemini", "Helium" and "Grok"; effort read from a Gemini ID suffix; Grok Build detection inside hooks (`GROK_SESSION_ID` plus the session `summary.json`); `PROMPT_ARCHITECT_HOST` to force the host. Antigravity sessions can't be detected, so the host default `gemini-neon` applies only when the host is forced or named.
+- Gemini canon covers goal mode (`/goal`) and subagent prompts; Grok canon covers the desktop rule files and subagent descriptions.
+- OpenAI: `gpt-6.2-sol` (new Sol default model), `gpt-6.3-astra` and `gpt-6.2-astra`.
+
+### Changed
+- OpenAI canon and tier profiles re-derived from the codex-cli 0.179.0 catalog and the current OpenAI docs: `persistent` mode on GPT-6.3 Astra, plan-only requests need an explicit line on GPT-6.2 and 6.3, Terra described as the visual-reasoning and computer-use tier, Luna starts at `high` effort, GPT-5.6 Sol and Terra marked as leaving the picker. `gpt-reserve` → `gpt-luna` is now verified (identical base instructions).
+- `validate_prompt.py`: Gemini targets use the OpenAI gate set (gates 11 and 12 required, markdown sections accepted). Grok targets require Gate 11; Gate 12 is N/A.
+- Gemini and Grok targets no longer fall back to `generic`; unknown `gemini*` and `grok*` IDs resolve to the family profile with a note.
+- SKILL.md, `_matrix.md`, `quality-gates.md` and both READMEs cover the new hosts and models.
+
 ## [4.0.1] - 2026-11-03
 
 ### Changed

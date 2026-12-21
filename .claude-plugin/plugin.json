@@ -1,7 +1,7 @@
 {
   "name": "prompt-architect",
-  "version": "4.0.1",
-  "description": "Turns rough Turkish or English requests into structured, domain-aware expert prompts tuned per model for Claude (Opus, Sonnet, Haiku, Fable) and OpenAI Codex (GPT-6.x, GPT-5.6), with a quality-gate self-review",
+  "version": "4.1.0",
+  "description": "Turns rough Turkish or English requests into structured, domain-aware expert prompts tuned per model for Claude (Opus, Sonnet, Haiku, Fable), OpenAI Codex (GPT-6.x, GPT-5.6), Gemini in Antigravity and Grok, with a quality-gate self-review",
   "author": {
     "name": "sametbrr",
     "email": "sametbrr@gmail.com",

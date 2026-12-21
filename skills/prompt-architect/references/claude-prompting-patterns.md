@@ -5,6 +5,8 @@ Source: Anthropic's current prompting canon (`claude-prompting-best-practices`, 
 Patterns 1–9 are the portable core: they are text-level, so they work identically in the API and in chat clients. Patterns 10–14 were added in v3.0.0 to cover behaviours the Claude 5 generation introduced. **Model-specific deltas live in [`models/`](models/); read `models/_matrix.md` before selecting patterns.**
 
 > **OpenAI / Codex targets.** Patterns 1–9 carry over as written except Pattern 2: use markdown sections (Goal, Context, Constraints, Done when, Output) instead of XML, per [`models/openai/_openai-canon.md`](models/openai/_openai-canon.md). Patterns 11 (scope) and 14 (checkpoints) apply; Pattern 12 maps to `model_verbosity` plus an explicit Output section; Pattern 13 maps to `ultra` effort and subagent prompts. Pattern 10 is useful but unverified for GPT models.
+>
+> **Gemini and Grok targets.** The same markdown shape applies. Gemini: put long context first and the instruction last, close with a runnable check, and add one to three examples for custom formats ([`models/google/_google-canon.md`](models/google/_google-canon.md)). Grok: goal, constraints and a directly stated output format ([`models/xai/_xai-canon.md`](models/xai/_xai-canon.md)).
 
 > **v3.0.0 note.** The earlier "API-only, out of scope" framing was retired. Prefill was not merely unavailable in chat — it has been **removed** (a 400 on Claude 4.6+). `thinking` and `effort` are not API trivia either; they are surfaced in Claude Code and change how a prompt should be written. See [Harness-level controls](#harness-level-controls).
 
